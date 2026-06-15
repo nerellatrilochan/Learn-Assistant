@@ -1,0 +1,1 @@
+- [OpenAI web search for real links](openai-web-search.md) — use Responses API + `web_search` tool (not chat completions) to get real, resolvable external URLs.

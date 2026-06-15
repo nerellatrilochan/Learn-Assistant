@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: sessions
+    description: Study session operations
+  - name: dashboard
+    description: Dashboard operations
 paths:
   /healthz:
     get:
@@ -24,6 +28,122 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List the current user's study sessions
+      responses:
+        "200":
+          description: A list of study sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudySession"
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Start a new study session
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetail"
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get a study session with its full conversation state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteSession
+      tags: [sessions]
+      summary: Delete a study session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /sessions/{id}/messages:
+    post:
+      operationId: sendMessage
+      tags: [sessions]
+      summary: Send a message in a study session and get the updated state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "200":
+          description: Updated session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: AI service error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Aggregated stats for the current user's dashboard
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +153,176 @@ components:
           type: string
       required:
         - status
-
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    StudySession:
+      type: object
+      required:
+        - id
+        - phase
+        - status
+        - startedAt
+        - lastActivityAt
+        - durationSeconds
+        - durationCapped
+        - resourceCount
+        - completedResourceCount
+        - answeredQuestionCount
+      properties:
+        id:
+          type: integer
+        title:
+          type: ["string", "null"]
+        topic:
+          type: ["string", "null"]
+        studentClass:
+          type: ["string", "null"]
+        board:
+          type: ["string", "null"]
+        subject:
+          type: ["string", "null"]
+        phase:
+          type: string
+        status:
+          type: string
+        startedAt:
+          type: string
+        lastActivityAt:
+          type: string
+        endedAt:
+          type: ["string", "null"]
+        durationSeconds:
+          type: integer
+        durationCapped:
+          type: boolean
+        resourceCount:
+          type: integer
+        completedResourceCount:
+          type: integer
+        answeredQuestionCount:
+          type: integer
+    Message:
+      type: object
+      required:
+        - id
+        - sessionId
+        - role
+        - content
+        - createdAt
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+    Resource:
+      type: object
+      required:
+        - id
+        - sessionId
+        - title
+        - description
+        - url
+        - position
+        - done
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        url:
+          type: string
+        position:
+          type: integer
+        done:
+          type: boolean
+        completedAt:
+          type: ["string", "null"]
+    ComprehensionQuestion:
+      type: object
+      required:
+        - id
+        - sessionId
+        - question
+        - position
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        question:
+          type: string
+        position:
+          type: integer
+        userAnswer:
+          type: ["string", "null"]
+        correct:
+          type: ["boolean", "null"]
+        feedback:
+          type: ["string", "null"]
+        answeredAt:
+          type: ["string", "null"]
+    SessionDetail:
+      type: object
+      required:
+        - session
+        - messages
+        - resources
+        - questions
+      properties:
+        session:
+          $ref: "#/components/schemas/StudySession"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Message"
+        resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/Resource"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComprehensionQuestion"
+    MessageInput:
+      type: object
+      required:
+        - content
+      properties:
+        content:
+          type: string
+          minLength: 1
+    DashboardSummary:
+      type: object
+      required:
+        - activeTopics
+        - completedTopics
+        - totalResourcesCompleted
+        - totalQuestionsAnswered
+      properties:
+        activeTopics:
+          type: integer
+        completedTopics:
+          type: integer
+        totalResourcesCompleted:
+          type: integer
+        totalQuestionsAnswered:
+          type: integer
+        lastSession:
+          oneOf:
+            - $ref: "#/components/schemas/StudySession"
+            - type: "null"
