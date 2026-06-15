@@ -176,6 +176,20 @@ export const GetDashboardSummaryResponse = zod.object({
   "completedTopics": zod.number(),
   "totalResourcesCompleted": zod.number(),
   "totalQuestionsAnswered": zod.number(),
+  "totalCards": zod.number(),
+  "dueCount": zod.number(),
+  "revisionStreak": zod.object({
+  "current": zod.number(),
+  "longest": zod.number()
+}),
+  "topicRetention": zod.array(zod.object({
+  "sessionId": zod.number(),
+  "topic": zod.string().nullish(),
+  "subject": zod.string().nullish(),
+  "cardCount": zod.number(),
+  "reviewedCardCount": zod.number(),
+  "retentionScore": zod.number()
+})),
   "lastSession": zod.union([zod.object({
   "id": zod.number(),
   "title": zod.string().nullish(),
@@ -194,6 +208,99 @@ export const GetDashboardSummaryResponse = zod.object({
   "completedResourceCount": zod.number(),
   "answeredQuestionCount": zod.number()
 }),zod.null()]).optional()
+})
+
+
+/**
+ * @summary Get the current user's flashcards due for revision today
+ */
+export const GetRevisionQueueResponse = zod.object({
+  "dueCount": zod.number(),
+  "cap": zod.number(),
+  "cards": zod.array(zod.object({
+  "id": zod.number(),
+  "sessionId": zod.number(),
+  "topic": zod.string().nullish(),
+  "subject": zod.string().nullish(),
+  "front": zod.string(),
+  "back": zod.string(),
+  "easinessFactor": zod.number(),
+  "repetitions": zod.number(),
+  "interval": zod.number(),
+  "dueAt": zod.string(),
+  "lastReviewedAt": zod.string().nullish()
+}))
+})
+
+
+/**
+ * @summary Grade a flashcard recall and reschedule it via SM-2
+ */
+export const ReviewCardParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const reviewCardBodyGradeMin = 0;
+export const reviewCardBodyGradeMax = 5;
+
+
+
+export const ReviewCardBody = zod.object({
+  "grade": zod.number().min(reviewCardBodyGradeMin).max(reviewCardBodyGradeMax)
+})
+
+export const ReviewCardResponse = zod.object({
+  "card": zod.object({
+  "id": zod.number(),
+  "sessionId": zod.number(),
+  "topic": zod.string().nullish(),
+  "subject": zod.string().nullish(),
+  "front": zod.string(),
+  "back": zod.string(),
+  "easinessFactor": zod.number(),
+  "repetitions": zod.number(),
+  "interval": zod.number(),
+  "dueAt": zod.string(),
+  "lastReviewedAt": zod.string().nullish()
+}),
+  "streak": zod.object({
+  "current": zod.number(),
+  "longest": zod.number()
+})
+})
+
+
+/**
+ * @summary Get an active-recall prompt drawn from a learned topic
+ */
+export const GetRecallPromptResponse = zod.object({
+  "topic": zod.string(),
+  "subject": zod.string().nullish(),
+  "prompt": zod.string()
+})
+
+
+/**
+ * @summary Submit a recall explanation and receive AI feedback
+ */
+
+
+
+
+
+export const SubmitRecallBody = zod.object({
+  "topic": zod.string().min(1),
+  "subject": zod.string().nullish(),
+  "prompt": zod.string().min(1),
+  "explanation": zod.string().min(1)
+})
+
+export const SubmitRecallResponse = zod.object({
+  "feedback": zod.string(),
+  "streak": zod.object({
+  "current": zod.number(),
+  "longest": zod.number()
+})
 })
 
 

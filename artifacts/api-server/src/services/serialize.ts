@@ -3,10 +3,27 @@ import type {
   Message,
   Resource,
   ComprehensionQuestion,
+  Flashcard,
 } from "@workspace/db";
 
 function iso(date: Date | null): string | null {
   return date ? date.toISOString() : null;
+}
+
+export function serializeFlashcard(card: Flashcard) {
+  return {
+    id: card.id,
+    sessionId: card.sessionId,
+    topic: card.topic,
+    subject: card.subject,
+    front: card.front,
+    back: card.back,
+    easinessFactor: card.easinessFactor,
+    repetitions: card.repetitions,
+    interval: card.interval,
+    dueAt: card.dueAt.toISOString(),
+    lastReviewedAt: iso(card.lastReviewedAt),
+  };
 }
 
 export function serializeSession(

@@ -21,6 +21,8 @@ import NotFound from "@/pages/not-found";
 import HomeRedirect from "@/pages/home";
 import Dashboard from "@/pages/dashboard";
 import SessionWorkspace from "@/pages/session";
+import RevisionPage from "@/pages/revision";
+import RecallPage from "@/pages/recall";
 
 // REQUIRED — copy verbatim. Resolves the key from window.location.hostname so the
 // same build serves multiple Clerk custom domains.
@@ -158,6 +160,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/" component={HomeRedirect} />
             <Route path="/dashboard" component={Dashboard} />
             <Route path="/session/:id" component={SessionWorkspace} />
+            <Route path="/revision" component={RevisionPage} />
+            <Route path="/recall" component={RecallPage} />
             <Route path="/sign-in/*?" component={SignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
             <Route component={NotFound} />

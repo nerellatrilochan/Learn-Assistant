@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useCreateSession,
   useSendMessage,
+  useGetDashboardSummary,
   getGetSessionQueryKey,
   getListSessionsQueryKey,
   getGetDashboardSummaryQueryKey,
@@ -21,6 +22,8 @@ import {
   CheckCircle2,
   LayoutDashboard,
   Send,
+  Flame,
+  Layers,
 } from "lucide-react";
 
 function ChatHome() {
@@ -29,7 +32,14 @@ function ChatHome() {
   const queryClient = useQueryClient();
   const createSession = useCreateSession();
   const sendMessage = useSendMessage();
+  const { data: summary } = useGetDashboardSummary({
+    query: { queryKey: getGetDashboardSummaryQueryKey(), refetchOnWindowFocus: false },
+  });
   const [goal, setGoal] = useState("");
+
+  const dueCount = summary?.dueCount ?? 0;
+  const streak = summary?.revisionStreak.current ?? 0;
+  const hasCards = (summary?.totalCards ?? 0) > 0;
 
   const isStarting = createSession.isPending || sendMessage.isPending;
 
@@ -153,6 +163,54 @@ function ChatHome() {
               </button>
             ))}
           </div>
+
+          {hasCards && (
+            <div className="mt-12 grid sm:grid-cols-2 gap-4 text-left">
+              <Link href="/revision">
+                <Card className="group cursor-pointer border-border/60 hover:border-primary/40 hover:shadow-md transition-all h-full" data-testid="card-revision-widget">
+                  <CardContent className="p-5 flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center flex-none">
+                      <Layers className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-foreground">Daily Revision</h3>
+                        {dueCount > 0 && (
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary text-primary-foreground" data-testid="badge-due-count">
+                            {dueCount} due
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {dueCount > 0 ? "Cards ready to review now" : "You're all caught up"}
+                      </p>
+                    </div>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform flex-none" />
+                  </CardContent>
+                </Card>
+              </Link>
+
+              <Link href="/recall">
+                <Card className="group cursor-pointer border-border/60 hover:border-primary/40 hover:shadow-md transition-all h-full" data-testid="card-recall-widget">
+                  <CardContent className="p-5 flex items-center gap-4">
+                    <div className="h-12 w-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center flex-none">
+                      <Sparkles className="h-6 w-6" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold text-foreground">Active Recall</h3>
+                      <p className="text-sm text-muted-foreground">Explain a topic from memory</p>
+                    </div>
+                    {streak > 0 && (
+                      <span className="flex items-center gap-1 text-sm font-semibold text-orange-600 flex-none" data-testid="text-streak">
+                        <Flame className="h-4 w-4" />
+                        {streak}
+                      </span>
+                    )}
+                  </CardContent>
+                </Card>
+              </Link>
+            </div>
+          )}
         </div>
       </main>
     </div>

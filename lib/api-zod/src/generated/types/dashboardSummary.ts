@@ -5,12 +5,18 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { RevisionStreak } from './revisionStreak';
 import type { StudySession } from './studySession';
+import type { TopicRetention } from './topicRetention';
 
 export interface DashboardSummary {
   activeTopics: number;
   completedTopics: number;
   totalResourcesCompleted: number;
   totalQuestionsAnswered: number;
+  totalCards: number;
+  dueCount: number;
+  revisionStreak: RevisionStreak;
+  topicRetention: TopicRetention[];
   lastSession?: StudySession | null;
 }
