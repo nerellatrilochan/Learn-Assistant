@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { Show, RedirectToSignIn } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,6 +7,7 @@ import {
   useReviewCard,
   getGetRevisionQueueQueryKey,
   getGetDashboardSummaryQueryKey,
+  type Flashcard,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,7 +19,6 @@ import {
   CheckCircle2,
   Eye,
   Flame,
-  RotateCcw,
   Sparkles,
 } from "lucide-react";
 
@@ -37,12 +37,23 @@ function RevisionFlow() {
   });
   const reviewCard = useReviewCard();
 
-  const [index, setIndex] = useState(0);
+  // Local immutable queue: seeded once from the fetched due list, then drained
+  // as cards are reviewed. We never re-seed mid-session, and we always review
+  // the head of the queue — so a background refetch can't make us skip a card.
+  const [localCards, setLocalCards] = useState<Flashcard[] | null>(null);
+  const [initialTotal, setInitialTotal] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [reviewedCount, setReviewedCount] = useState(0);
 
-  const cards = queue?.cards ?? [];
-  const current = cards[index];
+  useEffect(() => {
+    if (localCards === null && queue) {
+      setLocalCards(queue.cards);
+      setInitialTotal(queue.cards.length);
+    }
+  }, [queue, localCards]);
+
+  const cards = localCards ?? [];
+  const current = cards[0];
 
   const grade = (value: number) => {
     if (!current || reviewCard.isPending) return;
@@ -52,8 +63,10 @@ function RevisionFlow() {
         onSuccess: () => {
           setReviewedCount((c) => c + 1);
           setRevealed(false);
-          setIndex((i) => i + 1);
-          queryClient.invalidateQueries({ queryKey: getGetRevisionQueueQueryKey() });
+          setLocalCards((prev) => (prev ? prev.slice(1) : prev));
+          // Refresh the dashboard summary (due count + streak). We intentionally
+          // do NOT invalidate the revision queue here — the local queue is the
+          // source of truth for this session.
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
         },
         onError: () => {
@@ -67,8 +80,14 @@ function RevisionFlow() {
     );
   };
 
-  const total = cards.length;
-  const done = !isLoading && (total === 0 || index >= total);
+  // Ensure a fresh queue is fetched next time the page is opened.
+  useEffect(() => {
+    return () => {
+      queryClient.invalidateQueries({ queryKey: getGetRevisionQueueQueryKey() });
+    };
+  }, [queryClient]);
+
+  const done = !isLoading && localCards !== null && cards.length === 0;
 
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background">
@@ -85,9 +104,9 @@ function RevisionFlow() {
               <span className="font-semibold tracking-tight text-foreground">Daily Revision</span>
             </div>
           </div>
-          {!done && total > 0 && (
+          {!done && initialTotal > 0 && (
             <span className="text-sm font-medium text-muted-foreground" data-testid="text-revision-progress">
-              {Math.min(index + 1, total)} / {total}
+              {Math.min(reviewedCount + 1, initialTotal)} / {initialTotal}
             </span>
           )}
         </div>
