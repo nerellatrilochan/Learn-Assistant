@@ -41,6 +41,15 @@ export interface EvaluationResult {
   feedback: string;
 }
 
+export interface GeneratedFlashcard {
+  front: string;
+  back: string;
+}
+
+export interface RecallEvaluation {
+  feedback: string;
+}
+
 function extractJson(text: string): unknown {
   const trimmed = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "");
   try {
@@ -242,5 +251,89 @@ Respond ONLY as a JSON object: { "correct": boolean, "feedback": string }.`;
 
   return chatJson<EvaluationResult>(system, [
     { role: "user", content: answer },
+  ]);
+}
+
+export async function generateFlashcards(
+  ctx: StudyContext,
+  studyContent: string,
+): Promise<GeneratedFlashcard[]> {
+  const system = `${PERSONA}
+
+You are creating spaced-repetition flashcards from a completed study session so the student can remember what they learned.
+Study context: ${describeContext(ctx)}.
+
+From the material below (the conversation, the resources, and the comprehension Q&A), create 5 to 8 high-quality flashcards that capture the most important, durable concepts of this topic.
+
+Rules for good cards:
+- "front" is a single clear question or prompt; "back" is a concise, self-contained answer (1-3 sentences).
+- Each card tests ONE idea (atomic). Do not combine multiple facts on one card.
+- Focus on understanding the core concepts, not trivia. Keep them appropriate for the student's class level.
+- Do not reference "the resource" or "the session" — cards must stand alone.
+
+Material:
+${studyContent}
+
+Respond ONLY as a JSON object: { "cards": [ { "front": string, "back": string } ] }.`;
+
+  const result = await chatJson<{ cards?: GeneratedFlashcard[] }>(system, [
+    { role: "user", content: "Create the flashcards now." },
+  ]);
+  const cards = Array.isArray(result.cards) ? result.cards : [];
+  return cards
+    .filter(
+      (c) =>
+        c &&
+        typeof c.front === "string" &&
+        c.front.trim() &&
+        typeof c.back === "string" &&
+        c.back.trim(),
+    )
+    .map((c) => ({ front: c.front.trim(), back: c.back.trim() }))
+    .slice(0, 8);
+}
+
+export async function generateRecallPrompt(
+  topic: string,
+  subject: string | null,
+): Promise<string> {
+  const ctxLine = subject ? `${topic} (${subject})` : topic;
+  const system = `${PERSONA}
+
+You are running an ACTIVE RECALL exercise. Generate ONE open-ended prompt asking the student to explain a key concept of the topic "${ctxLine}" in their own words.
+The prompt should invite a 3-6 sentence explanation and test genuine understanding (not a yes/no or one-word answer). Keep it warm and concise.
+
+Respond ONLY as a JSON object: { "prompt": string }.`;
+
+  const result = await chatJson<{ prompt: string }>(system, [
+    { role: "user", content: "Generate the recall prompt." },
+  ]);
+  return result.prompt;
+}
+
+export async function evaluateRecall(
+  topic: string,
+  subject: string | null,
+  prompt: string,
+  explanation: string,
+): Promise<RecallEvaluation> {
+  const ctxLine = subject ? `${topic} (${subject})` : topic;
+  const system = `${PERSONA}
+
+You are evaluating an ACTIVE RECALL explanation for the topic "${ctxLine}". This is a comprehension check, NOT coaching.
+
+Prompt the student responded to: ${prompt}
+Student's explanation: ${explanation}
+
+Give warm, SPECIFIC feedback:
+- Acknowledge what the student explained correctly.
+- Gently correct anything inaccurate and fill in important gaps, explaining the concept.
+- NEVER respond with only "wrong" or "good" — always be specific and constructive.
+- Keep it to 2-4 sentences and keep the tone encouraging.
+
+Respond ONLY as a JSON object: { "feedback": string }.`;
+
+  return chatJson<RecallEvaluation>(system, [
+    { role: "user", content: explanation },
   ]);
 }

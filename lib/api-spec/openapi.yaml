@@ -14,6 +14,10 @@ tags:
     description: Study session operations
   - name: dashboard
     description: Dashboard operations
+  - name: revision
+    description: Spaced-repetition revision operations
+  - name: recall
+    description: Active recall operations
 paths:
   /healthz:
     get:
@@ -144,6 +148,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DashboardSummary"
+  /revision/queue:
+    get:
+      operationId: getRevisionQueue
+      tags: [revision]
+      summary: Get the current user's flashcards due for revision today
+      responses:
+        "200":
+          description: The daily revision queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevisionQueue"
+  /revision/cards/{id}/review:
+    post:
+      operationId: reviewCard
+      tags: [revision]
+      summary: Grade a flashcard recall and reschedule it via SM-2
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewInput"
+      responses:
+        "200":
+          description: The rescheduled card and updated streak
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResult"
+        "400":
+          description: Invalid grade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /recall/prompt:
+    get:
+      operationId: getRecallPrompt
+      tags: [recall]
+      summary: Get an active-recall prompt drawn from a learned topic
+      responses:
+        "200":
+          description: A recall prompt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallPrompt"
+        "404":
+          description: No topics available yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: AI service error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /recall/submit:
+    post:
+      operationId: submitRecall
+      tags: [recall]
+      summary: Submit a recall explanation and receive AI feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecallSubmitInput"
+      responses:
+        "200":
+          description: AI feedback and updated streak
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecallFeedback"
+        "400":
+          description: Missing fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: AI service error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -306,6 +412,36 @@ components:
         content:
           type: string
           minLength: 1
+    RevisionStreak:
+      type: object
+      required:
+        - current
+        - longest
+      properties:
+        current:
+          type: integer
+        longest:
+          type: integer
+    TopicRetention:
+      type: object
+      required:
+        - sessionId
+        - cardCount
+        - reviewedCardCount
+        - retentionScore
+      properties:
+        sessionId:
+          type: integer
+        topic:
+          type: ["string", "null"]
+        subject:
+          type: ["string", "null"]
+        cardCount:
+          type: integer
+        reviewedCardCount:
+          type: integer
+        retentionScore:
+          type: integer
     DashboardSummary:
       type: object
       required:
@@ -313,6 +449,10 @@ components:
         - completedTopics
         - totalResourcesCompleted
         - totalQuestionsAnswered
+        - totalCards
+        - dueCount
+        - revisionStreak
+        - topicRetention
       properties:
         activeTopics:
           type: integer
@@ -322,7 +462,125 @@ components:
           type: integer
         totalQuestionsAnswered:
           type: integer
+        totalCards:
+          type: integer
+        dueCount:
+          type: integer
+        revisionStreak:
+          $ref: "#/components/schemas/RevisionStreak"
+        topicRetention:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicRetention"
         lastSession:
           oneOf:
             - $ref: "#/components/schemas/StudySession"
             - type: "null"
+    Flashcard:
+      type: object
+      required:
+        - id
+        - sessionId
+        - front
+        - back
+        - easinessFactor
+        - repetitions
+        - interval
+        - dueAt
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: integer
+        topic:
+          type: ["string", "null"]
+        subject:
+          type: ["string", "null"]
+        front:
+          type: string
+        back:
+          type: string
+        easinessFactor:
+          type: number
+        repetitions:
+          type: integer
+        interval:
+          type: integer
+        dueAt:
+          type: string
+        lastReviewedAt:
+          type: ["string", "null"]
+    RevisionQueue:
+      type: object
+      required:
+        - dueCount
+        - cap
+        - cards
+      properties:
+        dueCount:
+          type: integer
+        cap:
+          type: integer
+        cards:
+          type: array
+          items:
+            $ref: "#/components/schemas/Flashcard"
+    ReviewInput:
+      type: object
+      required:
+        - grade
+      properties:
+        grade:
+          type: integer
+          minimum: 0
+          maximum: 5
+    ReviewResult:
+      type: object
+      required:
+        - card
+        - streak
+      properties:
+        card:
+          $ref: "#/components/schemas/Flashcard"
+        streak:
+          $ref: "#/components/schemas/RevisionStreak"
+    RecallPrompt:
+      type: object
+      required:
+        - topic
+        - prompt
+      properties:
+        topic:
+          type: string
+        subject:
+          type: ["string", "null"]
+        prompt:
+          type: string
+    RecallSubmitInput:
+      type: object
+      required:
+        - topic
+        - prompt
+        - explanation
+      properties:
+        topic:
+          type: string
+          minLength: 1
+        subject:
+          type: ["string", "null"]
+        prompt:
+          type: string
+          minLength: 1
+        explanation:
+          type: string
+          minLength: 1
+    RecallFeedback:
+      type: object
+      required:
+        - feedback
+        - streak
+      properties:
+        feedback:
+          type: string
+        streak:
+          $ref: "#/components/schemas/RevisionStreak"
