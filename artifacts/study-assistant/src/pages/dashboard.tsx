@@ -24,7 +24,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { BookOpen, Brain, CheckCircle2, Clock, Plus, Trash2, ChevronRight, Activity, Zap, Flame, Layers, Sparkles, ArrowRight } from "lucide-react";
+import { BookOpen, Brain, CheckCircle2, Clock, Plus, Trash2, ChevronRight, Activity, Zap } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 
 export default function Dashboard() {
@@ -55,6 +55,8 @@ export default function Dashboard() {
       }
     });
   };
+
+  const basePath = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
 
   return (
     <>
@@ -150,86 +152,6 @@ export default function Dashboard() {
                   </CardContent>
                 </Card>
               </div>
-            </section>
-
-            {/* Daily Revision */}
-            <section>
-              <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-4 px-1">Remember What You Study</h2>
-              <div className="grid gap-4 md:grid-cols-3">
-                <Card className="bg-gradient-to-br from-orange-500 to-orange-600 text-white border-none shadow-md md:col-span-2">
-                  <CardContent className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2 mb-1">
-                        <Layers className="h-5 w-5" />
-                        <h3 className="font-semibold text-lg">Daily Revision</h3>
-                      </div>
-                      <p className="text-white/90 text-sm">
-                        {isLoadingSummary ? (
-                          "Loading your queue..."
-                        ) : (summary?.dueCount ?? 0) > 0 ? (
-                          <>You have <span className="font-semibold">{summary?.dueCount}</span> card{summary?.dueCount === 1 ? "" : "s"} due for review.</>
-                        ) : (summary?.totalCards ?? 0) > 0 ? (
-                          "You're all caught up — nothing due right now."
-                        ) : (
-                          "Complete a study session to start building flashcards."
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex gap-2 flex-none">
-                      <Link href="/recall">
-                        <Button variant="secondary" className="rounded-full gap-2 bg-white/20 text-white hover:bg-white/30 border-none" data-testid="button-recall">
-                          <Sparkles className="h-4 w-4" /> Recall
-                        </Button>
-                      </Link>
-                      <Link href="/revision">
-                        <Button variant="secondary" className="rounded-full gap-2" data-testid="button-revision">
-                          Review <ArrowRight className="h-4 w-4" />
-                        </Button>
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="bg-card shadow-sm border-orange-100/50">
-                  <CardContent className="p-6 flex items-center gap-4 h-full">
-                    <div className="p-3 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center flex-none">
-                      <Flame className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <p className="text-2xl font-bold text-foreground" data-testid="text-revision-streak">
-                        {isLoadingSummary ? <Skeleton className="h-8 w-12" /> : `${summary?.revisionStreak.current ?? 0} day${(summary?.revisionStreak.current ?? 0) === 1 ? "" : "s"}`}
-                      </p>
-                      <p className="text-xs text-muted-foreground font-medium">
-                        Revision streak{summary && summary.revisionStreak.longest > 0 ? ` • best ${summary.revisionStreak.longest}` : ""}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {summary && summary.topicRetention.length > 0 && (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {summary.topicRetention.map((t) => (
-                    <Card key={t.sessionId} className="shadow-sm border-border/50" data-testid={`card-retention-${t.sessionId}`}>
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between mb-2 gap-2">
-                          <p className="font-medium text-sm text-foreground line-clamp-1">{t.topic || "Untitled topic"}</p>
-                          <span className="text-sm font-semibold text-foreground flex-none">{t.retentionScore}%</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${t.retentionScore >= 70 ? "bg-green-500" : t.retentionScore >= 40 ? "bg-orange-500" : "bg-red-500"}`}
-                            style={{ width: `${Math.max(t.retentionScore, 2)}%` }}
-                          />
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-2">
-                          {t.reviewedCardCount}/{t.cardCount} card{t.cardCount === 1 ? "" : "s"} reviewed
-                        </p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
             </section>
 
             {/* Sessions List */}

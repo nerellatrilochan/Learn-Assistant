@@ -10,7 +10,6 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/requireAuth";
 import { serializeDetail, serializeSession } from "../services/serialize";
-import { generateFlashcardsForSession } from "../services/flashcards";
 import {
   decideIntake,
   curateResources,
@@ -231,9 +230,6 @@ router.post("/sessions/:id/messages", requireAuth, async (req, res) => {
         updatedAt: new Date(),
       })
       .where(eq(studySessionsTable.id, id));
-    // Completion point (time cap): generate flashcards in the background so the
-    // failure can never roll back or block the completed session.
-    void generateFlashcardsForSession(id);
     return respondWithDetail(res, id, 200);
   }
 
@@ -549,9 +545,6 @@ async function finishSession(sessionId: number) {
       updatedAt: new Date(),
     })
     .where(eq(studySessionsTable.id, sessionId));
-  // Completion point (comprehension finished): generate flashcards in the
-  // background so a generation failure can't roll back the completed session.
-  void generateFlashcardsForSession(sessionId);
 }
 
 export default router;

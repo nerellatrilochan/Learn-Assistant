@@ -85,90 +85,11 @@ export interface MessageInput {
   content: string;
 }
 
-export interface RevisionStreak {
-  current: number;
-  longest: number;
-}
-
-export interface TopicRetention {
-  sessionId: number;
-  /** @nullable */
-  topic?: string | null;
-  /** @nullable */
-  subject?: string | null;
-  cardCount: number;
-  reviewedCardCount: number;
-  retentionScore: number;
-}
-
 export interface DashboardSummary {
   activeTopics: number;
   completedTopics: number;
   totalResourcesCompleted: number;
   totalQuestionsAnswered: number;
-  totalCards: number;
-  dueCount: number;
-  revisionStreak: RevisionStreak;
-  topicRetention: TopicRetention[];
   lastSession?: StudySession | null;
-}
-
-export interface Flashcard {
-  id: number;
-  sessionId: number;
-  /** @nullable */
-  topic?: string | null;
-  /** @nullable */
-  subject?: string | null;
-  front: string;
-  back: string;
-  easinessFactor: number;
-  repetitions: number;
-  interval: number;
-  dueAt: string;
-  /** @nullable */
-  lastReviewedAt?: string | null;
-}
-
-export interface RevisionQueue {
-  dueCount: number;
-  cap: number;
-  cards: Flashcard[];
-}
-
-export interface ReviewInput {
-  /**
-     * @minimum 0
-     * @maximum 5
-     */
-  grade: number;
-}
-
-export interface ReviewResult {
-  card: Flashcard;
-  streak: RevisionStreak;
-}
-
-export interface RecallPrompt {
-  topic: string;
-  /** @nullable */
-  subject?: string | null;
-  prompt: string;
-}
-
-export interface RecallSubmitInput {
-  /** @minLength 1 */
-  topic: string;
-  /** @nullable */
-  subject?: string | null;
-  /** @minLength 1 */
-  prompt: string;
-  /** @minLength 1 */
-  explanation: string;
-}
-
-export interface RecallFeedback {
-  feedback: string;
-  streak: RevisionStreak;
 }
 
