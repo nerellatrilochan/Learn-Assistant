@@ -350,13 +350,13 @@ export default function SessionWorkspace() {
                 {/* Pending Bubble */}
                 {sendMessage.isPending && (
                   <>
-                    {content && (
+                    {sendMessage.variables?.data?.content && (
                       <div className="flex gap-3 max-w-[85%] ml-auto flex-row-reverse opacity-50">
                         <div className="flex-none w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                           <User className="h-4 w-4" />
                         </div>
                         <div className="px-4 py-3 rounded-2xl text-sm md:text-base leading-relaxed bg-primary text-primary-foreground rounded-tr-sm">
-                          {content}
+                          {sendMessage.variables.data.content}
                         </div>
                       </div>
                     )}

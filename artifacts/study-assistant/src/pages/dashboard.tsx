@@ -56,8 +56,6 @@ export default function Dashboard() {
     });
   };
 
-  const basePath = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
-
   return (
     <>
       <Show when="signed-out">
