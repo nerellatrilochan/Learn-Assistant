@@ -59,13 +59,8 @@ export default function SessionWorkspace() {
     }
   }, [detail?.messages, sendMessage.isPending]);
 
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!content.trim() || sendMessage.isPending) return;
-    
-    const messageContent = content;
-    setContent("");
-    
+  const sendContent = (messageContent: string, opts?: { onError?: () => void }) => {
+    if (!messageContent.trim() || sendMessage.isPending) return;
     sendMessage.mutate(
       { id, data: { content: messageContent } },
       {
@@ -75,7 +70,7 @@ export default function SessionWorkspace() {
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
         },
         onError: () => {
-          setContent(messageContent); // restore content
+          opts?.onError?.();
           toast({
             title: "Message failed to send",
             description: "Please try again in a moment.",
@@ -84,6 +79,19 @@ export default function SessionWorkspace() {
         }
       }
     );
+  };
+
+  const handleSend = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!content.trim() || sendMessage.isPending) return;
+    const messageContent = content;
+    setContent("");
+    sendContent(messageContent, { onError: () => setContent(messageContent) });
+  };
+
+  const markResourceDone = (title: string) => {
+    if (sendMessage.isPending) return;
+    sendContent(`I've finished "${title}".`);
   };
 
   const getPhaseDisplay = (phase: string) => {
@@ -197,41 +205,76 @@ export default function SessionWorkspace() {
                           Reading List
                         </h3>
                         <div className="grid gap-3">
-                          {detail.resources.map((resource, i) => (
-                            <a 
-                              key={resource.id} 
-                              href={resource.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="block group"
+                          {detail.resources.map((resource, i) => {
+                            const sessionDone =
+                              detail?.session.status === 'completed' ||
+                              detail?.session.phase === 'complete';
+                            return (
+                            <Card
+                              key={resource.id}
+                              className={`group transition-all duration-200 border-l-4 ${
+                                resource.done
+                                  ? 'border-l-green-500 bg-green-50/30'
+                                  : 'border-l-primary'
+                              }`}
                               style={{ animationDelay: `${i * 100}ms` }}
                             >
-                              <Card className={`transition-all duration-200 border-l-4 hover:shadow-md ${
-                                resource.done 
-                                  ? 'border-l-green-500 bg-green-50/30 opacity-70' 
-                                  : 'border-l-primary hover:-translate-y-0.5'
-                              }`}>
-                                <CardContent className="p-4 flex items-start gap-4">
-                                  <div className="mt-0.5 flex-none">
+                              <CardContent className="p-4 flex items-start gap-4">
+                                <div className="mt-0.5 flex-none">
+                                  {resource.done ? (
+                                    <CheckCircle2 className="h-5 w-5 text-green-500" />
+                                  ) : (
+                                    <Circle className="h-5 w-5 text-muted-foreground" />
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <a
+                                    href={resource.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 mb-1 group/link"
+                                  >
+                                    <h4 className={`font-medium line-clamp-1 ${resource.done ? 'line-through text-muted-foreground' : 'group-hover/link:text-primary transition-colors'}`}>
+                                      {resource.title}
+                                    </h4>
+                                    <ExternalLink className="h-3 w-3 text-muted-foreground flex-none" />
+                                  </a>
+                                  <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{resource.description}</p>
+                                  <div className="flex items-center gap-2">
+                                    <a
+                                      href={resource.url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                    >
+                                      <Button variant="outline" size="sm" className="h-8 rounded-full gap-1.5">
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                        Open
+                                      </Button>
+                                    </a>
                                     {resource.done ? (
-                                      <CheckCircle2 className="h-5 w-5 text-green-500" />
+                                      <span className="text-xs font-medium text-green-600 inline-flex items-center gap-1">
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        Done
+                                      </span>
                                     ) : (
-                                      <Circle className="h-5 w-5 text-muted-foreground" />
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-8 rounded-full gap-1.5 text-muted-foreground hover:text-foreground"
+                                        disabled={sendMessage.isPending || sessionDone}
+                                        onClick={() => markResourceDone(resource.title)}
+                                        data-testid={`button-mark-done-${resource.id}`}
+                                      >
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        Mark done
+                                      </Button>
                                     )}
                                   </div>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <h4 className={`font-medium line-clamp-1 ${resource.done ? 'line-through text-muted-foreground' : ''}`}>
-                                        {resource.title}
-                                      </h4>
-                                      <ExternalLink className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-none" />
-                                    </div>
-                                    <p className="text-sm text-muted-foreground line-clamp-2">{resource.description}</p>
-                                  </div>
-                                </CardContent>
-                              </Card>
-                            </a>
-                          ))}
+                                </div>
+                              </CardContent>
+                            </Card>
+                            );
+                          })}
                         </div>
                       </div>
                     )}

@@ -1,14 +1,169 @@
-import { Link, Redirect } from "wouter";
-import { Show } from "@clerk/react";
+import { useState } from "react";
+import { Link, useLocation } from "wouter";
+import { Show, UserButton } from "@clerk/react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useCreateSession,
+  useSendMessage,
+  getGetSessionQueryKey,
+  getListSessionsQueryKey,
+  getGetDashboardSummaryQueryKey,
+} from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { BookOpen, Brain, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import {
+  BookOpen,
+  Brain,
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+  LayoutDashboard,
+  Send,
+} from "lucide-react";
+
+function ChatHome() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const createSession = useCreateSession();
+  const sendMessage = useSendMessage();
+  const [goal, setGoal] = useState("");
+
+  const isStarting = createSession.isPending || sendMessage.isPending;
+
+  const start = () => {
+    const text = goal.trim();
+    if (!text || isStarting) return;
+    createSession.mutate(undefined, {
+      onSuccess: (detail) => {
+        const sid = detail.session.id;
+        sendMessage.mutate(
+          { id: sid, data: { content: text } },
+          {
+            onSuccess: () => {
+              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey(sid) });
+              queryClient.invalidateQueries({ queryKey: getListSessionsQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+              setLocation(`/session/${sid}`);
+            },
+            // Even if the first message hiccups, the session exists — take them
+            // there so they can simply send it again.
+            onError: () => setLocation(`/session/${sid}`),
+          },
+        );
+      },
+      onError: () => {
+        toast({
+          title: "Couldn't start a session",
+          description: "Something went wrong on our end. Please try again in a moment.",
+          variant: "destructive",
+        });
+      },
+    });
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    start();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      start();
+    }
+  };
+
+  const prompts = [
+    "Help me understand limits in calculus",
+    "I'm stuck on chemical bonding",
+    "Explain Newton's laws of motion",
+  ];
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col bg-background">
+      <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b">
+        <div className="px-4 py-4 max-w-3xl mx-auto w-full flex items-center justify-between">
+          <div className="flex items-center gap-2 text-primary">
+            <BookOpen className="h-6 w-6" />
+            <span className="font-semibold text-lg tracking-tight text-foreground">
+              Study Assistant
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard">
+              <Button variant="ghost" size="sm" className="rounded-full gap-2">
+                <LayoutDashboard className="h-4 w-4" />
+                <span className="hidden sm:inline">Dashboard</span>
+              </Button>
+            </Link>
+            <UserButton />
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col items-center justify-center px-4 py-10">
+        <div className="w-full max-w-2xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100/50 text-orange-700 text-sm font-medium mb-6 border border-orange-200/50">
+            <Sparkles className="h-4 w-4" />
+            <span>Let's learn something together</span>
+          </div>
+          <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground mb-8">
+            What do you want to learn today?
+          </h1>
+
+          <form onSubmit={handleSubmit} className="w-full">
+            <div className="bg-card border rounded-2xl shadow-sm p-2 focus-within:ring-1 focus-within:ring-primary focus-within:border-primary transition-all text-left">
+              <Textarea
+                value={goal}
+                onChange={(e) => setGoal(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Tell me what you're trying to learn, in your own words..."
+                className="min-h-20 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0 text-base"
+                disabled={isStarting}
+                autoFocus
+                data-testid="input-learning-goal"
+              />
+              <div className="flex justify-end px-1 pb-1">
+                <Button
+                  type="submit"
+                  disabled={!goal.trim() || isStarting}
+                  className="rounded-full gap-2 shadow-sm"
+                  data-testid="button-start-learning"
+                >
+                  {isStarting ? "Starting..." : "Start learning"}
+                  {!isStarting && <Send className="h-4 w-4" />}
+                </Button>
+              </div>
+            </div>
+          </form>
+
+          <div className="mt-6 flex flex-wrap gap-2 justify-center">
+            {prompts.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setGoal(p)}
+                disabled={isStarting}
+                className="text-sm px-3 py-1.5 rounded-full border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40 transition-colors disabled:opacity-50"
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
 
 export default function HomeRedirect() {
   return (
     <>
       <Show when="signed-in">
-        <Redirect to="/dashboard" />
+        <ChatHome />
       </Show>
       <Show when="signed-out">
         <div className="min-h-[100dvh] flex flex-col bg-background selection:bg-primary/20">

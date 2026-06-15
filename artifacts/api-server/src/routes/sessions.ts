@@ -260,10 +260,22 @@ router.post("/sessions/:id/messages", requireAuth, async (req, res) => {
     }
   } catch (err) {
     logger.error({ err, sessionId: id }, "study assistant AI step failed");
-    return res.status(502).json({
-      error:
-        "The study assistant had trouble responding just now. Please send your message again.",
-    });
+    // The AI must never fail silently: persist a conversational fallback that
+    // explains what happened and what to do next, then return the updated thread.
+    await addMessage(
+      id,
+      "assistant",
+      "Sorry \u2014 I had trouble putting that together just now. This is usually temporary. Could you send your last message again, or rephrase it a little? I'm still here and ready to help.",
+    );
+    await db
+      .update(studySessionsTable)
+      .set({
+        durationSeconds,
+        lastActivityAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(studySessionsTable.id, id));
+    return respondWithDetail(res, id, 200);
   }
 
   await db
@@ -378,7 +390,7 @@ async function handleResources(
   sessionId: number,
   session: StudySession,
   history: ChatTurn[],
-  _content: string,
+  content: string,
 ) {
   const ctx = contextOf(session);
   const resources = await db
@@ -387,7 +399,14 @@ async function handleResources(
     .where(eq(resourcesTable.sessionId, sessionId))
     .orderBy(asc(resourcesTable.position));
 
-  const current = resources.find((r) => !r.done) ?? null;
+  // If the message explicitly names a not-yet-done resource (e.g. the inline
+  // "Mark done" button sends the resource title), target that specific one.
+  // Otherwise fall back to the next not-done resource in order.
+  const contentLower = content.toLowerCase();
+  const matched = resources.find(
+    (r) => !r.done && r.title && contentLower.includes(r.title.toLowerCase()),
+  );
+  const current = matched ?? resources.find((r) => !r.done) ?? null;
   const interp = await interpretResourceStage(
     history,
     resources.map((r) => ({ title: r.title, done: r.done })),
